@@ -1,0 +1,132 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-2022
+            arch: x64
+            qt_arch: win64_msvc2022_64
+          - name: windows-arm64
+            os: windows-11-arm
+            arch: arm64
+            qt_arch: win64_msvc2022_arm64
+          - name: linux-x64
+            os: ubuntu-24.04
+            arch: x64
+          - name: linux-arm64
+            os: ubuntu-24.04-arm
+            arch: arm64
+          - name: macos-x64
+            os: macos-13
+            arch: x86_64
+          - name: macos-arm64
+            os: macos-14
+            arch: arm64
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # --- dependencies ---
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config \
+            qt6-base-dev qt6-serialport-dev libusb-1.0-0-dev
+
+      - name: macOS dependencies
+        if: runner.os == 'macOS'
+        run: brew install cmake pkg-config libusb
+
+      - name: Qt (macOS / Linux)
+        if: runner.os != 'Windows'
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          modules: 'qtserialport'
+          cache: true
+
+      - name: Qt (Windows)
+        if: runner.os == 'Windows'
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: ${{ matrix.qt_arch }}
+          modules: 'qtserialport'
+          cache: true
+
+      # --- configure ---
+      - name: Configure (Linux)
+        if: runner.os == 'Linux'
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR"
+
+      - name: Configure (macOS)
+        if: runner.os == 'macOS'
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }}
+          -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR"
+
+      - name: Configure (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: >
+          cmake -S . -B build -G "Visual Studio 17 2022"
+          -A ${{ matrix.arch == 'x64' && 'x64' || 'ARM64' }}
+          -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+
+      # --- build / test ---
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      # --- package ---
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/plugins/platforms | Out-Null
+          Copy-Item "build/Release/tinySA-App.exe" dist/
+          Copy-Item "$env:QT_ROOT_DIR/bin/Qt6Core.dll" dist/
+          Copy-Item "$env:QT_ROOT_DIR/bin/Qt6Gui.dll" dist/
+          Copy-Item "$env:QT_ROOT_DIR/bin/Qt6Widgets.dll" dist/
+          Copy-Item "$env:QT_ROOT_DIR/bin/Qt6SerialPort.dll" dist/
+          Copy-Item "$env:QT_ROOT_DIR/bin/Qt6PrintSupport.dll" dist/
+          Copy-Item "$env:QT_ROOT_DIR/bin/Qt6Test.dll" dist/
+          Copy-Item "$env:QT_ROOT_DIR/plugins/platforms/qwindows.dll" dist/plugins/platforms/
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p dist
+          "$QT_ROOT_DIR/bin/macdeployqt" "build/tinySA-App.app" -always-overwrite 2>/dev/null || cp "build/tinySA-App" dist/
+          [ -d build/tinySA-App.app ] && cp -R build/tinySA-App.app dist/ || true
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p dist
+          cp build/tinySA-App dist/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tinySA-App-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
