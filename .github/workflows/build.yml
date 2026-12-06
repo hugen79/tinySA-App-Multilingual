@@ -19,10 +19,11 @@ jobs:
             arch: x64
             qt_arch: win64_msvc2022_64
           # ARM64 is cross-compiled on an x64 host (the ARM64 runner has no VS).
+          # Qt names this arch win64_msvc2022_arm64_cross_compiled.
           - name: windows-arm64
             os: windows-2022
             arch: arm64
-            qt_arch: win64_msvc2022_arm64
+            qt_arch: win64_msvc2022_arm64_cross_compiled
             cross: true
           - name: linux-x64
             os: ubuntu-24.04
