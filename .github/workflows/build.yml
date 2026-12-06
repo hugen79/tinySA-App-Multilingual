@@ -18,21 +18,24 @@ jobs:
             os: windows-2022
             arch: x64
             qt_arch: win64_msvc2022_64
+          # ARM64 is cross-compiled on an x64 host (the ARM64 runner has no VS).
           - name: windows-arm64
-            os: windows-11-arm
+            os: windows-2022
             arch: arm64
             qt_arch: win64_msvc2022_arm64
+            cross: true
           - name: linux-x64
             os: ubuntu-24.04
             arch: x64
           - name: linux-arm64
             os: ubuntu-24.04-arm
             arch: arm64
+          # macos-13 is retired; macos-15-intel is the current x64 runner.
           - name: macos-x64
-            os: macos-13
+            os: macos-15-intel
             arch: x86_64
           - name: macos-arm64
-            os: macos-14
+            os: macos-15
             arch: arm64
 
     steps:
@@ -93,7 +96,9 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel
 
+      # Cross-compiled targets cannot run their tests on this host.
       - name: Test
+        if: ${{ !matrix.cross }}
         run: ctest --test-dir build -C Release --output-on-failure
 
       # --- package ---
@@ -115,8 +120,11 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           mkdir -p dist
-          "$QT_ROOT_DIR/bin/macdeployqt" "build/tinySA-App.app" -always-overwrite 2>/dev/null || cp "build/tinySA-App" dist/
-          [ -d build/tinySA-App.app ] && cp -R build/tinySA-App.app dist/ || true
+          if [ -d build/tinySA-App.app ]; then
+            cp -R build/tinySA-App.app dist/
+          else
+            cp build/tinySA-App dist/
+          fi
 
       - name: Package (Linux)
         if: runner.os == 'Linux'
