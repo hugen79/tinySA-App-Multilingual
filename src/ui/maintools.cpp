@@ -6,6 +6,7 @@
 #include "screenwindow.h"
 #include "settingsdialog.h"
 #include "firmwaredialog.h"
+#include "i18n.h"
 #include "spectrumview.h"
 #include <QGuiApplication>
 #include <QStyleHints>
@@ -46,6 +47,8 @@ void MainWindow::setupTools()
     });
     connect(m_settingsDialog, &QDialog::accepted, this, [this] {
         m_settingsDialog->store(m_settings);
+        setLanguage(m_settings.language.isEmpty() ? systemLanguage() : languageFromCode(m_settings.language));
+        retranslateWidgets(this);
         applyAppearance();
         m_session.setScreenOffWhileScanning(m_settings.screenOffScanning);
         TrackConfig t = m_session.track();
@@ -71,9 +74,11 @@ void MainWindow::applyAppearance()
 {
     ui->spectrum->setTheme(m_settings.theme);
     m_battery->setTheme(m_settings.theme);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
     QGuiApplication::styleHints()->setColorScheme(
         QList<Qt::ColorScheme>{Qt::ColorScheme::Unknown, Qt::ColorScheme::Light, Qt::ColorScheme::Dark}
             .value(m_settings.colorScheme, Qt::ColorScheme::Unknown));
+#endif
 }
 
 void MainWindow::showTool(QWidget *w)

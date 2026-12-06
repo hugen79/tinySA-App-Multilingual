@@ -9,6 +9,7 @@
 
 namespace Ui { class SettingsDialog; }
 class QPushButton;
+class QComboBox;
 
 class SettingsDialog : public QDialog {
     Q_OBJECT
@@ -27,5 +28,6 @@ private:
 
     std::unique_ptr<Ui::SettingsDialog> ui;
     Theme m_theme;
+    QComboBox *m_languageCombo = nullptr;
     QList<std::pair<QPushButton *, std::function<QColor &(Theme &)>>> m_colours;
 };

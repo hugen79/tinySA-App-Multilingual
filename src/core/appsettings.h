@@ -69,9 +69,11 @@ struct AppSettings {
     bool screenOffScanning = true;  // the tinySA's screen off while scanning (firmware with `ui off`)
     TrackConfig track;            // tracking generator
     QString trackerPort;          // its last connected port
+    QString language;             // interface language code ("en", "zh", ...); empty = system
 
     template <class V> void visit(V &&v)
     {
+        v("app/language", language);
         v("sweep/start_hz", config.grid.startHz);
         v("sweep/stop_hz", config.grid.stopHz);
         v("sweep/points", config.grid.points);

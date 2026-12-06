@@ -1,9 +1,14 @@
 #include "settingsdialog.h"
 #include "ui_settingsdialog.h"
+#include "i18n.h"
 #include <QColorDialog>
+#include <QComboBox>
 #include <QDateTime>
 #include <QFileDialog>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QMessageBox>
+#include <QVBoxLayout>
 
 SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent), ui(new Ui::SettingsDialog)
 {
@@ -64,6 +69,19 @@ SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent), ui(new Ui::Se
             && ask("This erases the calibration and all settings stored in the tinySA. Really clear?"))
             emit commandRequested("clearconfig 1234");
     });
+
+    // --- Language tab ---
+    m_languageCombo = new QComboBox(this);
+    m_languageCombo->setProperty("noTranslate", true);  // native names, never translated
+    m_languageCombo->addItems(languageLabels());
+    auto *langTab = new QWidget(this);
+    auto *langLayout = new QVBoxLayout(langTab);
+    auto *langRow = new QHBoxLayout();
+    langRow->addWidget(new QLabel("Language", langTab));
+    langRow->addWidget(m_languageCombo, 1);
+    langLayout->addLayout(langRow);
+    langLayout->addStretch(1);
+    ui->settingsTabs->addTab(langTab, "Language");
 }
 
 SettingsDialog::~SettingsDialog() = default;
@@ -87,6 +105,14 @@ void SettingsDialog::load(const AppSettings &s, const DeviceInfo &info, bool con
     ui->mhzCsvCheck->setChecked(s.csv.mhz);
     ui->screenOffCheck->setChecked(s.screenOffScanning);
     ui->trackSettleSpin->setValue(s.track.settleMs);
+
+    const Lang cur = s.language.isEmpty() ? systemLanguage() : languageFromCode(s.language);
+    for (int i = 0; i < languages().size(); ++i) {
+        if (languages()[i].id == cur) {
+            m_languageCombo->setCurrentIndex(i);
+            break;
+        }
+    }
 }
 
 void SettingsDialog::store(AppSettings &s) const
@@ -101,6 +127,8 @@ void SettingsDialog::store(AppSettings &s) const
     s.csv.mhz = ui->mhzCsvCheck->isChecked();
     s.screenOffScanning = ui->screenOffCheck->isChecked();
     s.track.settleMs = ui->trackSettleSpin->value();
+    const int li = std::clamp(m_languageCombo->currentIndex(), 0, int(languages().size()) - 1);
+    s.language = languageCode(languages()[li].id);
 }
 
 void SettingsDialog::showTheme()

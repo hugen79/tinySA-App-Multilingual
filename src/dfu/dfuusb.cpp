@@ -1,4 +1,6 @@
 #include "dfuusb.h"
+
+#ifdef Q_OS_WIN
 #include <QUuid>
 #include <windows.h>
 #include <initguid.h>
@@ -430,3 +432,5 @@ std::unique_ptr<DfuTransport> openDfu(const DfuDevice &d, QString *error)
                      "Install the WinUSB driver for it, e.g. with STM32CubeProgrammer or Zadig.").arg(d.service);
     return nullptr;
 }
+
+#endif // Q_OS_WIN

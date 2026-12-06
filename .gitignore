@@ -7,6 +7,11 @@ __recovery/
 tinySA-App.res
 build/
 dist/
+build-linux/
+dist-linux/
+dist-test/
+*.log
+translations/sources.txt
 tinySA-app/
 test/out/
 *.zip

@@ -1,4 +1,4 @@
-# tinySA-App 2
+# tinySA-App Multilingual
 
 PC software for the **tinySA** spectrum analysers (tinySA basic, tinySA Ultra, tinySA Ultra+),
 rewritten in C++20 / Qt 6. It replaces the C++Builder version of tinySA-App; the device is

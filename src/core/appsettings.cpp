@@ -13,9 +13,15 @@ void AppSettings::load(QSettings &s)
     storeGenerator();
     visit([&](const char *key, auto &field) {
         using T = std::decay_t<decltype(field)>;
-        if constexpr (std::is_same_v<T, QColor>)  // readable "#aarrggbb" in the ini
-            field = QColor::fromString(s.value(key, field.name(QColor::HexArgb)).toString());
-        else
+        if constexpr (std::is_same_v<T, QColor>) {  // readable "#aarrggbb" in the ini
+            const QString text = s.value(key, field.name(QColor::HexArgb)).toString();
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+            field = QColor::fromString(text);
+#else
+            field = QColor();
+            field.setNamedColor(text);
+#endif
+        } else
             field = s.value(key, QVariant::fromValue(field)).template value<T>();
     });
     config.input = m_highInput ? InputMode::High : InputMode::Low;

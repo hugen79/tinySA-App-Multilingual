@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(tinySA-App VERSION 2.0.0 LANGUAGES CXX)
+project(tinySA-App-Multilingual VERSION 2.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -47,16 +47,24 @@ if(WIN32)
     target_link_libraries(tinysa_core PUBLIC winmm)  # timeBeginPeriod: 1 ms settle times while tracking
 endif()
 
-# --- DFU firmware upload: DfuSe protocol + Windows USB transports ---
+# --- DFU firmware upload: DfuSe protocol + USB transports ---
 add_library(tinysa_dfu STATIC
     src/dfu/dfufile.cpp
     src/dfu/dfuse.cpp
-    src/dfu/dfuusb.cpp
+    src/dfu/dfuusb.cpp          # Windows: SetupAPI + WinUSB (empty elsewhere)
+    src/dfu/dfuusb_libusb.cpp   # Linux/BSD: libusb-1.0 (empty on Windows)
     src/dfu/firmwareupdater.cpp
 )
 target_include_directories(tinysa_dfu PUBLIC src/dfu)
 set_target_properties(tinysa_dfu PROPERTIES AUTOMOC ON)
-target_link_libraries(tinysa_dfu PUBLIC Qt6::Core setupapi winusb)
+target_link_libraries(tinysa_dfu PUBLIC Qt6::Core)
+if(WIN32)
+    target_link_libraries(tinysa_dfu PUBLIC setupapi winusb)
+else()
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(LIBUSB REQUIRED IMPORTED_TARGET libusb-1.0)
+    target_link_libraries(tinysa_dfu PUBLIC PkgConfig::LIBUSB)
+endif()
 
 # --- QCustomPlot 2.1.1 (GPL), vendored unmodified ---
 qt_add_library(qcustomplot STATIC vendor/qcustomplot/qcustomplot.cpp)
@@ -67,7 +75,14 @@ if(MSVC)
 endif()
 
 # --- the application; screens are Qt Designer .ui files in src/ui ---
-qt_add_executable(tinySA-App WIN32
+if(WIN32)
+    set(_win32 WIN32)
+    set(_rc res/tinySA-App.rc)
+else()
+    set(_win32 "")
+    set(_rc "")
+endif()
+qt_add_executable(tinySA-App ${_win32}
     src/main.cpp
     src/ui/autotest.cpp
     src/ui/mainwindow.cpp
@@ -96,8 +111,20 @@ qt_add_executable(tinySA-App WIN32
     src/ui/settingsdialog.ui
     src/ui/firmwaredialog.cpp
     src/ui/firmwaredialog.ui
-    res/tinySA-App.rc
+    src/ui/i18n.cpp
+    src/ui/lang_zh.cpp
+    src/ui/lang_de.cpp
+    src/ui/lang_fr.cpp
+    src/ui/lang_es.cpp
+    src/ui/lang_pt.cpp
+    src/ui/lang_ru.cpp
+    src/ui/lang_ja.cpp
+    src/ui/lang_ko.cpp
+    src/ui/lang_pl.cpp
+    src/ui/lang_uk.cpp
+    src/ui/lang_nl.cpp
     translations/translations.qrc
+    ${_rc}
 )
 target_include_directories(tinySA-App PRIVATE src/ui)
 set_target_properties(tinySA-App PROPERTIES AUTOUIC_SEARCH_PATHS src/ui AUTORCC ON)
